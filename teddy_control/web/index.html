@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Teddy Control Deck</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Space+Grotesk:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <!-- 登录模态框 -->
+    <div id="login-modal" class="modal">
+      <div class="modal-content login-card">
+        <div class="login-header">
+          <i class="fas fa-robot login-icon"></i>
+          <h2>Teddy Control Deck</h2>
+          <p class="login-subtitle">Robot Operations Interface</p>
+        </div>
+        <form id="login-form" class="login-form">
+          <div class="form-group">
+            <label for="username">用户名</label>
+            <input type="text" id="username" placeholder="输入用户名" required />
+          </div>
+          <div class="form-group">
+            <label for="password">密码</label>
+            <input type="password" id="password" placeholder="输入密码" required />
+          </div>
+          <div class="form-group checkbox">
+            <input type="checkbox" id="remember" />
+            <label for="remember">记住我</label>
+          </div>
+          <button type="submit" class="login-btn">
+            <i class="fas fa-sign-in-alt"></i> 登录
+          </button>
+          <p class="login-hint">默认: admin / admin</p>
+        </form>
+      </div>
+    </div>
+
+    <div class="shell" id="app-shell" style="display: none;">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Robot Ops Interface</p>
+          <h1>Teddy Pilot</h1>
+        </div>
+        <div class="topbar-status">
+          <div class="status-pill">
+            <span class="dot online" id="ws-status-dot"></span>
+            <span id="ws-status-text">CONNECTING</span>
+          </div>
+          <div class="status-pill">LAT <span id="lat-display">31.2304</span></div>
+          <div class="status-pill">LON <span id="lon-display">121.4737</span></div>
+          <div class="status-pill" id="clock">22:21:00</div>
+        </div>
+      </header>
+
+      <main class="dashboard">
+        <section class="panel hero">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Drive Camera</p>
+              <h2>Autonomous Guidance</h2>
+            </div>
+            <div class="mode-switch">
+              <button class="active" data-mode="live">Live</button>
+              <button data-mode="map">Map</button>
+              <button data-mode="replay">Replay</button>
+            </div>
+          </div>
+
+          <div class="hero-stage">
+            <!-- 摄像头视频流 -->
+            <div class="camera-stream" id="camera-stream">
+              <video id="robot-camera" autoplay muted playsinline></video>
+              <div class="camera-overlay">
+                <div class="camera-status">
+                  <i class="fas fa-video"></i>
+                  <span id="camera-status-text">摄像头在线</span>
+                </div>
+                <div class="camera-controls">
+                  <button class="camera-btn" id="toggle-camera" title="切换摄像头">
+                    <i class="fas fa-sync-alt"></i>
+                  </button>
+                  <button class="camera-btn" id="fullscreen-camera" title="全屏">
+                    <i class="fas fa-expand"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="camera-placeholder" id="camera-placeholder">
+                <i class="fas fa-video-slash"></i>
+                <p>摄像头未连接</p>
+                <button class="command-btn" id="connect-camera">
+                  <i class="fas fa-plug"></i> 连接摄像头
+                </button>
+              </div>
+            </div>
+
+            <div class="hero-stats">
+              <div>
+                <span>Speed</span>
+                <strong data-value="speed">6.8</strong>
+                <em>km/h</em>
+              </div>
+              <div>
+                <span>Heading</span>
+                <strong data-value="heading">284</strong>
+                <em>deg</em>
+              </div>
+              <div>
+                <span>Battery</span>
+                <strong data-value="battery">82</strong>
+                <em>%</em>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel command">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Control Cluster</p>
+              <h2>Mission Commands</h2>
+            </div>
+          </div>
+
+          <div class="command-grid">
+            <button class="command-btn primary">Start Route</button>
+            <button class="command-btn">Pause</button>
+            <button class="command-btn">Return Home</button>
+            <button class="command-btn">Lights</button>
+            <button class="command-btn" id="open-mission-btn">
+              <i class="fas fa-route"></i> 任务规划
+            </button>
+            <button class="command-btn" id="draw-mission-btn">
+              <i class="fas fa-pencil-alt"></i> 绘制航线
+            </button>
+          </div>
+
+          <div class="joystick">
+            <div class="ring ring-lg"></div>
+            <div class="ring ring-sm"></div>
+            <div class="stick"></div>
+          </div>
+
+          <div class="mini-map">
+            <div id="robot-map" style="width: 100%; height: 100%;"></div>
+          </div>
+
+          <div class="map-controls">
+            <button class="command-btn" id="track-btn">Track</button>
+            <button class="command-btn" id="clear-trajectory-btn">Clear</button>
+            <button class="command-btn" id="fit-bounds-btn">Fit</button>
+          </div>
+        </section>
+
+        <aside class="panel events">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Telemetry Feed</p>
+              <h2>Recent Events</h2>
+            </div>
+          </div>
+
+          <div class="event-tabs">
+            <button class="active">All</button>
+            <button>Info</button>
+            <button>Warn</button>
+            <button>Error</button>
+          </div>
+
+          <div class="event-list">
+            <article class="event-item">
+              <span class="event-tag info">INFO</span>
+              <h3>Waypoint lock acquired</h3>
+              <p>Route segment B3 is now active and steering compensation is nominal.</p>
+              <time>22:20:34</time>
+            </article>
+            <article class="event-item">
+              <span class="event-tag warn">WARN</span>
+              <h3>Surface vibration elevated</h3>
+              <p>IMU variance rose above baseline for 2.8 seconds near trench marker.</p>
+              <time>22:19:51</time>
+            </article>
+            <article class="event-item">
+              <span class="event-tag info">INFO</span>
+              <h3>Battery optimization enabled</h3>
+              <p>Motor controller shifted to balanced output to preserve remaining range.</p>
+              <time>22:18:07</time>
+            </article>
+          </div>
+        </aside>
+
+        <section class="panel telemetry">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">System Metrics</p>
+              <h2>Sensor Matrix</h2>
+            </div>
+            <button class="command-btn" id="view-chart">
+              <i class="fas fa-chart-line"></i> 查看图表
+            </button>
+          </div>
+
+          <div class="telemetry-grid">
+            <div class="metric">
+              <span>Motor RPM</span>
+              <strong data-value="rpm">1420</strong>
+            </div>
+            <div class="metric">
+              <span>Hydraulic Pressure</span>
+              <strong data-value="pressure">18.4</strong>
+              <em>bar</em>
+            </div>
+            <div class="metric">
+              <span>Signal Noise</span>
+              <strong data-value="noise">12</strong>
+              <em>dB</em>
+            </div>
+            <div class="metric">
+              <span>Machine Temp</span>
+              <strong data-value="machineTemp">48</strong>
+              <em>C</em>
+            </div>
+            <div class="metric">
+              <span>Air Temp</span>
+              <strong data-value="airTemp">26</strong>
+              <em>C</em>
+            </div>
+            <div class="metric">
+              <span>Oil Temp</span>
+              <strong data-value="oilTemp">67</strong>
+              <em>C</em>
+            </div>
+            <div class="metric">
+              <span>Water Temp</span>
+              <strong data-value="waterTemp">54</strong>
+              <em>C</em>
+            </div>
+            <div class="metric">
+              <span>Distance Remaining</span>
+              <strong data-value="distance">124</strong>
+              <em>m</em>
+            </div>
+          </div>
+        </section>
+
+        <!-- 多机器人选择器 -->
+        <section class="panel robot-selector" id="robot-selector">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Fleet Management</p>
+              <h2>Robot Fleet</h2>
+            </div>
+            <button class="command-btn" id="add-robot-btn">
+              <i class="fas fa-plus"></i> 添加机器人
+            </button>
+          </div>
+          <div class="robot-grid" id="robot-grid">
+            <!-- 动态生成 -->
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- 图表模态框 -->
+    <div id="chart-modal" class="modal">
+      <div class="modal-content chart-card">
+        <div class="modal-header">
+          <h2><i class="fas fa-chart-line"></i> 历史数据分析</h2>
+          <button class="modal-close" id="close-chart">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        <div class="chart-controls">
+          <select id="chart-metric">
+            <option value="speed">速度 (km/h)</option>
+            <option value="rpm">RPM</option>
+            <option value="pressure">油压 (bar)</option>
+            <option value="machineTemp">机器温度 (°C)</option>
+            <option value="battery">电池 (%)</option>
+          </select>
+          <select id="chart-range">
+            <option value="50">最近 50 条</option>
+            <option value="100">最近 100 条</option>
+            <option value="200">最近 200 条</option>
+          </select>
+        </div>
+        <div class="chart-container">
+          <canvas id="telemetry-chart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- 任务规划模态框 - Mission Planner 风格 -->
+    <div id="mission-modal" class="modal">
+      <div class="modal-content mission-card">
+        <div class="modal-header">
+          <h2><i class="fas fa-route"></i> 任务规划 - Mission Planner</h2>
+          <button class="modal-close" id="close-mission">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        
+        <div class="mission-toolbar">
+          <button class="mission-btn" id="add-wp-btn" title="添加航点">
+            <i class="fas fa-map-marker-alt"></i> 航点
+          </button>
+          <button class="mission-btn" id="add-takeoff-btn" title="添加起飞">
+            <i class="fas fa-plane-departure"></i> 起飞
+          </button>
+          <button class="mission-btn" id="add-land-btn" title="添加降落">
+            <i class="fas fa-plane-arrival"></i> 降落
+          </button>
+          <button class="mission-btn" id="add-rtl-btn" title="添加返航">
+            <i class="fas fa-home"></i> 返航
+          </button>
+          <button class="mission-btn" id="add-loiter-btn" title="添加停留">
+            <i class="fas fa-clock"></i> 停留
+          </button>
+          <button class="mission-btn" id="add-sprayer-btn" title="添加喷洒">
+            <i class="fas fa-spray-can"></i> 喷洒
+          </button>
+          <div class="toolbar-separator"></div>
+          <button class="mission-btn" id="auto-mission-btn" title="自动生成任务">
+            <i class="fas fa-magic"></i> 自动生成
+          </button>
+          <button class="mission-btn" id="clear-mission-btn" title="清除任务">
+            <i class="fas fa-trash"></i> 清除
+          </button>
+        </div>
+
+        <div class="mission-editor">
+          <div class="mission-item-list" id="mission-list">
+            <!-- 动态生成 -->
+          </div>
+          
+          <div class="mission-stats" id="mission-stats">
+            <!-- 动态生成 -->
+          </div>
+        </div>
+
+        <div class="mission-actions">
+          <button class="command-btn" id="import-mission-btn">
+            <i class="fas fa-file-import"></i> 导入任务
+          </button>
+          <button class="command-btn" id="export-mission-btn">
+            <i class="fas fa-file-export"></i> 导出任务
+          </button>
+          <button class="command-btn primary" id="upload-mission-btn">
+            <i class="fas fa-upload"></i> 上传到飞控
+          </button>
+        </div>
+
+        <input type="file" id="mission-file-input" accept=".json,.plan" style="display: none;" />
+      </div>
+    </div>
+
+    <!-- 添加机器人模态框 -->
+    <div id="add-robot-modal" class="modal">
+      <div class="modal-content add-robot-card">
+        <div class="modal-header">
+          <h2><i class="fas fa-robot"></i> 添加机器人</h2>
+          <button class="modal-close" id="close-add-robot">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        <form id="add-robot-form" class="add-robot-form">
+          <div class="form-group">
+            <label for="robot-name">名称</label>
+            <input type="text" id="robot-name" placeholder="Teddy-001" required />
+          </div>
+          <div class="form-group">
+            <label for="robot-id">ID</label>
+            <input type="text" id="robot-id" placeholder="robot_001" required />
+          </div>
+          <div class="form-group">
+            <label for="robot-type">类型</label>
+            <select id="robot-type">
+              <option value="sprayer">喷洒机器人</option>
+              <option value="harvester">收割机器人</option>
+              <option value="monitor">巡检机器人</option>
+            </select>
+          </div>
+          <button type="submit" class="login-btn">
+            <i class="fas fa-plus"></i> 添加
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="./websocket.js"></script>
+    <script src="./telemetry.js"></script>
+    <script src="./logManager.js"></script>
+    <script src="./mapController.js"></script>
+    <script src="./fleetManager.js"></script>
+    <script src="./missionPlanner.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

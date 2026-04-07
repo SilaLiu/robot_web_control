@@ -1,0 +1,25 @@
+# Teddy Control 配置文件
+
+# MAVROS 配置
+mavros:
+  fcu_url: "/dev/ttyACM0:57600"
+  gcs_url: "udp://@192.168.1.100"
+  target_system_id: 1
+  target_component_id: 1
+  startup_px4_usb_quirk: true
+
+# WebSocket 配置
+websocket:
+  host: "0.0.0.0"
+  port: 9090
+
+# 数据记录配置
+data_logger:
+  log_path: "/tmp/teddy_logs"
+  log_interval: 1.0
+
+# 喷洒器配置
+sprayer:
+  tank_capacity: 20.0  # 升
+  flow_rate: 2.0       # 升/分钟
+  spray_width: 3.0     # 米
